@@ -2,6 +2,7 @@
 
 import { SignInButton, UserButton } from "@clerk/nextjs";
 import { Authenticated, AuthLoading, Unauthenticated } from "convex/react";
+import UserSync from "@/components/UserSync";
 
 export default function AuthControls() {
   return (
@@ -18,6 +19,9 @@ export default function AuthControls() {
       </Unauthenticated>
       <Authenticated>
         <UserButton />
+        <UserSync>
+          <p>You’re signed in.</p>
+        </UserSync>
       </Authenticated>
     </>
   );
