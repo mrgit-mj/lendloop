@@ -1,0 +1,64 @@
+{
+  "id": "lendloopErrors01",
+  "name": "LendLoop: error alerts",
+  "active": false,
+  "nodes": [
+    {
+      "id": "e1",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e2",
+      "name": "Send alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <no-reply@lendloop.example>",
+        "toEmail": "admin@lendloop.example",
+        "subject": "=Workflow failed: {{ $json.workflow.name }}",
+        "emailFormat": "text",
+        "text": "=Step: {{ $json.execution?.lastNodeExecuted ?? 'trigger' }}\nError: {{ $json.execution?.error?.message ?? $json.trigger?.error?.message }}\nDetails: {{ $json.execution?.url ?? 'not saved' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp0001",
+          "name": "Mailpit"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  }
+}

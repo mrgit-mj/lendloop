@@ -1,0 +1,265 @@
+{
+  "id": "lendloopRequest1",
+  "name": "LendLoop: request notification",
+  "active": false,
+  "nodes": [
+    {
+      "id": "r1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-notification",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "lendloop-notification"
+    },
+    {
+      "id": "r2",
+      "name": "Read raw body",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "operation": "text",
+        "binaryPropertyName": "data",
+        "destinationKey": "rawBody",
+        "options": {}
+      }
+    },
+    {
+      "id": "r3",
+      "name": "Compute signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $('Webhook').item.json.headers['x-lendloop-timestamp'] }}.{{ $json.rawBody }}",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopHmac0001",
+          "name": "LendLoop webhook secret"
+        }
+      }
+    },
+    {
+      "id": "r4",
+      "name": "Signature valid and recent?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.signature }}",
+              "rightValue": "={{ $('Webhook').item.json.headers['x-lendloop-signature'] ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ Math.abs(Date.now() - Number($('Webhook').item.json.headers['x-lendloop-timestamp'])) }}",
+              "rightValue": 300000,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "r5",
+      "name": "Write message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ (() => {\n  const n = JSON.parse($('Read raw body').item.json.rawBody);\n  const dates = `${n.startDate} to ${n.endDate}`;\n  const messages = {\n    requested: [`New request for ${n.itemName}`, `${n.otherUsername} wants to borrow your ${n.itemName} from ${dates}. Approve or decline it in LendLoop.`],\n    approved: [`Approved: ${n.itemName}`, `${n.otherUsername} approved your request for ${n.itemName} from ${dates}.`],\n    declined: [`Declined: ${n.itemName}`, `Your request for ${n.itemName} from ${dates} was declined.`],\n    cancelled: [`Cancelled: ${n.itemName}`, `${n.otherUsername} no longer needs your ${n.itemName} from ${dates}.`],\n    returned: [`Returned: ${n.itemName}`, `Your loan of ${n.itemName} from ${n.otherUsername} is marked as returned.`],\n    missed: [`Not available: ${n.itemName}`, `${n.itemName} was returned too late for your loan from ${dates}, so that loan is closed.`],\n  };\n  const message = messages[n.type];\n  if (!message) throw new Error(`Unknown notification type: ${n.type}`);\n  return { to: n.recipientEmail, subject: message[0], text: message[1] };\n})() }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "r6",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <no-reply@lendloop.example>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp0001",
+          "name": "Mailpit"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "r7",
+      "name": "Confirm to Convex",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "r8",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read raw body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read raw body": {
+      "main": [
+        [
+          {
+            "node": "Compute signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid and recent?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid and recent?": {
+      "main": [
+        [
+          {
+            "node": "Write message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write message": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Confirm to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloopErrors01",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "timezone": "UTC"
+  }
+}
