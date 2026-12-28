@@ -1,10 +1,14 @@
 import { ConvexError, v } from "convex/values";
+import { Doc } from "./_generated/dataModel";
 import {
   internalMutation,
+  MutationCtx,
   mutation,
   query,
   QueryCtx,
 } from "./_generated/server";
+import { todayUtc } from "./dates";
+import { getLoanState } from "./loanState";
 
 async function getUserByClerkId(ctx: QueryCtx, clerkId: string) {
   return await ctx.db
@@ -139,6 +143,25 @@ export const upsertFromClerk = internalMutation({
   },
 });
 
+// Closes the loans that never started. Tools that are out stay on loan.
+async function closeUnstartedLoans(
+  ctx: MutationCtx,
+  loans: Doc<"loans">[],
+  status: "declined" | "cancelled",
+) {
+  const today = todayUtc();
+  for (const loan of loans) {
+    const state = await getLoanState(ctx, loan, today);
+    if (
+      state === "pending" ||
+      state === "approved" ||
+      state === "waiting for return"
+    ) {
+      await ctx.db.patch("loans", loan._id, { status });
+    }
+  }
+}
+
 // Hides the user and their tools but keeps the rows, so past loans keep their details.
 export const deleteFromClerk = internalMutation({
   args: { clerkId: v.string(), eventAt: v.number() },
@@ -167,6 +190,16 @@ export const deleteFromClerk = internalMutation({
       for (const item of items) {
         await ctx.db.patch("items", item._id, { isListed: false });
       }
+      const lent = await ctx.db
+        .query("loans")
+        .withIndex("by_ownerId", (q) => q.eq("ownerId", user._id))
+        .collect();
+      await closeUnstartedLoans(ctx, lent, "declined");
+      const requested = await ctx.db
+        .query("loans")
+        .withIndex("by_borrowerId", (q) => q.eq("borrowerId", user._id))
+        .collect();
+      await closeUnstartedLoans(ctx, requested, "cancelled");
     }
     return null;
   },
