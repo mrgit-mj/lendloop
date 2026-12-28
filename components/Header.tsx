@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
 import { Authenticated } from "convex/react";
+import AdminOnly from "@/components/AdminOnly";
 
 export default function Header() {
   return (
@@ -16,6 +17,9 @@ export default function Header() {
           <Link href="/my-listings">My listings</Link>
           <Link href="/my-requests">My requests</Link>
           <Link href="/incoming-requests">Incoming requests</Link>
+          <AdminOnly>
+            <Link href="/admin">Admin</Link>
+          </AdminOnly>
         </nav>
         <div className="ml-auto">
           <UserButton />

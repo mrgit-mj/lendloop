@@ -26,7 +26,7 @@ async function getOwnItem(ctx: QueryCtx, itemId: Id<"items">) {
   return item;
 }
 
-async function declineLoans(
+export async function declineLoans(
   ctx: MutationCtx,
   itemId: Id<"items">,
   status: "pending" | "approved",

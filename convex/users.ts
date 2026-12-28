@@ -28,6 +28,12 @@ export async function requireUser(ctx: QueryCtx) {
   return user;
 }
 
+export async function requireAdmin(ctx: QueryCtx) {
+  const user = await requireUser(ctx);
+  if (user.role !== "admin") throw new ConvexError("Only admins can do this.");
+  return user;
+}
+
 // Listing and borrowing also need a username.
 export async function requireUserWithUsername(ctx: QueryCtx) {
   const user = await requireUser(ctx);

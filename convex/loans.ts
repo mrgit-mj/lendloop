@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { Id } from "./_generated/dataModel";
-import { mutation, query, QueryCtx } from "./_generated/server";
+import { Doc, Id } from "./_generated/dataModel";
+import { mutation, MutationCtx, query, QueryCtx } from "./_generated/server";
 import { isValidDate, todayUtc } from "./dates";
 import { getLoanState, loanState } from "./loanState";
 import { requireUser, requireUserWithUsername } from "./users";
@@ -147,29 +147,32 @@ export const decline = mutation({
 
 // Only the active loan can be returned. Loans whose dates passed while waiting
 // for it become "missed", so the next active loan is one that can still start.
+export async function returnLoan(ctx: MutationCtx, loan: Doc<"loans">) {
+  const today = todayUtc();
+  const state = await getLoanState(ctx, loan, today);
+  if (state !== "borrowed" && state !== "overdue") {
+    throw new ConvexError("This tool is not out on this loan.");
+  }
+
+  await ctx.db.patch("loans", loan._id, { status: "returned" });
+  const approved = await ctx.db
+    .query("loans")
+    .withIndex("by_itemId_and_status", (q) =>
+      q.eq("itemId", loan.itemId).eq("status", "approved"),
+    )
+    .collect();
+  for (const waiting of approved) {
+    if (waiting.endDate < today) {
+      await ctx.db.patch("loans", waiting._id, { status: "missed" });
+    }
+  }
+}
+
 export const markReturned = mutation({
   args: { loanId: v.id("loans") },
   returns: v.null(),
   handler: async (ctx, { loanId }) => {
-    const loan = await getLoanOfOwnItem(ctx, loanId);
-    const today = todayUtc();
-    const state = await getLoanState(ctx, loan, today);
-    if (state !== "borrowed" && state !== "overdue") {
-      throw new ConvexError("This tool is not out on this loan.");
-    }
-
-    await ctx.db.patch("loans", loan._id, { status: "returned" });
-    const approved = await ctx.db
-      .query("loans")
-      .withIndex("by_itemId_and_status", (q) =>
-        q.eq("itemId", loan.itemId).eq("status", "approved"),
-      )
-      .collect();
-    for (const waiting of approved) {
-      if (waiting.endDate < today) {
-        await ctx.db.patch("loans", waiting._id, { status: "missed" });
-      }
-    }
+    await returnLoan(ctx, await getLoanOfOwnItem(ctx, loanId));
     return null;
   },
 });
