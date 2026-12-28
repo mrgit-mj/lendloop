@@ -1,5 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query, QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  mutation,
+  query,
+  QueryCtx,
+} from "./_generated/server";
 
 async function getUserByClerkId(ctx: QueryCtx, clerkId: string) {
   return await ctx.db
@@ -49,8 +54,65 @@ export const syncCurrent = mutation({
       });
     } else if (user.deletedAt !== undefined) {
       throw new ConvexError("This account was deleted.");
-    } else if (user.email !== identity.email) {
+    } else if (
+      user.lastClerkEventAt === undefined &&
+      user.email !== identity.email
+    ) {
+      // Once webhooks arrive they own the email, as this token may be older.
       await ctx.db.patch("users", user._id, { email: identity.email });
+    }
+    return null;
+  },
+});
+
+// Clerk webhook events can arrive twice, late or out of order.
+export const upsertFromClerk = internalMutation({
+  args: { clerkId: v.string(), email: v.string(), eventAt: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { clerkId, email, eventAt }) => {
+    const user = await getUserByClerkId(ctx, clerkId);
+    if (!user) {
+      await ctx.db.insert("users", {
+        clerkId,
+        email,
+        role: "user",
+        isTrustedLender: false,
+        lastClerkEventAt: eventAt,
+      });
+    } else if (
+      user.deletedAt === undefined &&
+      eventAt >= (user.lastClerkEventAt ?? 0)
+    ) {
+      await ctx.db.patch("users", user._id, {
+        email,
+        lastClerkEventAt: eventAt,
+      });
+    }
+    return null;
+  },
+});
+
+// Hides the user but keeps the row, so past loans keep their details.
+export const deleteFromClerk = internalMutation({
+  args: { clerkId: v.string(), eventAt: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { clerkId, eventAt }) => {
+    const user = await getUserByClerkId(ctx, clerkId);
+    if (!user) {
+      // Remember the deletion, so a late "created" event cannot add the user.
+      await ctx.db.insert("users", {
+        clerkId,
+        email: "",
+        role: "user",
+        isTrustedLender: false,
+        lastClerkEventAt: eventAt,
+        deletedAt: eventAt,
+      });
+    } else if (user.deletedAt === undefined) {
+      await ctx.db.patch("users", user._id, {
+        lastClerkEventAt: eventAt,
+        deletedAt: eventAt,
+      });
     }
     return null;
   },
