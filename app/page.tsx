@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AuthGate from "@/components/AuthGate";
+import PublicTools from "@/components/PublicTools";
 
 export default function Home() {
   return (
@@ -7,10 +8,11 @@ export default function Home() {
       <h1 className="text-3xl font-bold">LendLoop</h1>
       <p>Borrow what you need. Lend what you don’t.</p>
       <AuthGate>
-        <Link href="/my-listings" className="underline">
-          Go to my listings
+        <Link href="/tools" className="underline">
+          Browse all tools
         </Link>
       </AuthGate>
+      <PublicTools />
     </main>
   );
 }

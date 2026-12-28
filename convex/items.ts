@@ -40,16 +40,18 @@ async function declineLoans(
   }
 }
 
-// An approved loan that has started and was not returned. Dates are in UTC.
-async function isBorrowed(ctx: QueryCtx, itemId: Id<"items">) {
-  const today = new Date().toISOString().slice(0, 10);
+// Calculated from the loans, never stored. An approved loan counts from its
+// start date until it is returned. Dates are YYYY-MM-DD in UTC.
+async function getItemStatus(ctx: QueryCtx, itemId: Id<"items">, today: string) {
   const approved = await ctx.db
     .query("loans")
     .withIndex("by_itemId_and_status", (q) =>
       q.eq("itemId", itemId).eq("status", "approved"),
     )
     .collect();
-  return approved.some((loan) => loan.startDate <= today);
+  const started = approved.filter((loan) => loan.startDate <= today);
+  if (started.length === 0) return "available";
+  return started.some((loan) => loan.endDate < today) ? "overdue" : "borrowed";
 }
 
 const itemFields = {
@@ -100,7 +102,9 @@ export const removeListing = mutation({
     const item = await getOwnItem(ctx, args.itemId);
     await declineLoans(ctx, item._id, "pending");
 
-    const deleted = args.deleteItem && !(await isBorrowed(ctx, item._id));
+    const today = new Date().toISOString().slice(0, 10);
+    const status = await getItemStatus(ctx, item._id, today);
+    const deleted = args.deleteItem && status === "available";
     if (deleted) await declineLoans(ctx, item._id, "approved");
     await ctx.db.patch("items", item._id, {
       isListed: false,
@@ -150,5 +154,75 @@ export const listMine = query({
         description,
         isListed,
       }));
+  },
+});
+
+// Limits how much one page load reads. Production would paginate instead.
+const MAX_TOOLS = 100;
+
+// Public, so it returns only the name and category. `today` comes from the
+// caller because Convex caches queries, and it only affects what is displayed.
+export const listPublic = query({
+  args: { today: v.string() },
+  returns: v.array(v.object({ name: v.string(), category })),
+  handler: async (ctx, { today }) => {
+    const items = await ctx.db
+      .query("items")
+      .withIndex("by_isListed_and_category", (q) => q.eq("isListed", true))
+      .take(MAX_TOOLS);
+    const statuses = await Promise.all(
+      items.map((item) => getItemStatus(ctx, item._id, today)),
+    );
+    return items
+      .filter((_, i) => statuses[i] === "available")
+      .map(({ name, category }) => ({ name, category }));
+  },
+});
+
+// All listed tools with their status, for signed-in users.
+export const list = query({
+  args: { today: v.string(), category: v.optional(category) },
+  returns: v.array(
+    v.object({
+      _id: v.id("items"),
+      name: v.string(),
+      category,
+      condition,
+      description: v.string(),
+      status: v.union(
+        v.literal("available"),
+        v.literal("borrowed"),
+        v.literal("overdue"),
+      ),
+      ownerUsername: v.string(),
+      isTrustedLender: v.boolean(),
+      isMine: v.boolean(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+    const items = await ctx.db
+      .query("items")
+      .withIndex("by_isListed_and_category", (q) => {
+        const listed = q.eq("isListed", true);
+        return args.category ? listed.eq("category", args.category) : listed;
+      })
+      .take(MAX_TOOLS);
+    return await Promise.all(
+      items.map(async (item) => {
+        const owner = await ctx.db.get("users", item.ownerId);
+        return {
+          _id: item._id,
+          name: item.name,
+          category: item.category,
+          condition: item.condition,
+          description: item.description,
+          status: await getItemStatus(ctx, item._id, args.today),
+          ownerUsername: owner?.username ?? "unknown",
+          isTrustedLender: owner?.isTrustedLender ?? false,
+          isMine: item.ownerId === user._id,
+        } as const;
+      }),
+    );
   },
 });

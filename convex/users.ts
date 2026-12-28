@@ -139,7 +139,7 @@ export const upsertFromClerk = internalMutation({
   },
 });
 
-// Hides the user but keeps the row, so past loans keep their details.
+// Hides the user and their tools but keeps the rows, so past loans keep their details.
 export const deleteFromClerk = internalMutation({
   args: { clerkId: v.string(), eventAt: v.number() },
   returns: v.null(),
@@ -160,6 +160,13 @@ export const deleteFromClerk = internalMutation({
         lastClerkEventAt: eventAt,
         deletedAt: eventAt,
       });
+      const items = await ctx.db
+        .query("items")
+        .withIndex("by_ownerId", (q) => q.eq("ownerId", user._id))
+        .collect();
+      for (const item of items) {
+        await ctx.db.patch("items", item._id, { isListed: false });
+      }
     }
     return null;
   },

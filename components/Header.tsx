@@ -12,6 +12,7 @@ export default function Header() {
       </Link>
       <Authenticated>
         <nav className="flex gap-4">
+          <Link href="/tools">Tools</Link>
           <Link href="/my-listings">My listings</Link>
         </nav>
         <div className="ml-auto">
