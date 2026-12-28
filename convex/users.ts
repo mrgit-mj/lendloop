@@ -9,6 +9,7 @@ import {
 } from "./_generated/server";
 import { todayUtc } from "./dates";
 import { getLoanState } from "./loanState";
+import { setLoanStatus } from "./notifications";
 
 async function getUserByClerkId(ctx: QueryCtx, clerkId: string) {
   return await ctx.db
@@ -163,7 +164,7 @@ async function closeUnstartedLoans(
       state === "approved" ||
       state === "waiting for return"
     ) {
-      await ctx.db.patch("loans", loan._id, { status });
+      await setLoanStatus(ctx, loan, status);
     }
   }
 }

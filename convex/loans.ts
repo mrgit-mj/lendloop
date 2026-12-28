@@ -3,6 +3,7 @@ import { Doc, Id } from "./_generated/dataModel";
 import { mutation, MutationCtx, query, QueryCtx } from "./_generated/server";
 import { isValidDate, todayUtc } from "./dates";
 import { getLoanState, loanState } from "./loanState";
+import { notify, setLoanStatus } from "./notifications";
 import { requireUser, requireUserWithUsername } from "./users";
 
 type DateRange = { startDate: string; endDate: string };
@@ -58,7 +59,7 @@ export const request = mutation({
       throw new ConvexError("You already requested this tool for those dates.");
     }
 
-    await ctx.db.insert("loans", {
+    const loanId = await ctx.db.insert("loans", {
       itemId: item._id,
       ownerId: item.ownerId,
       borrowerId: user._id,
@@ -66,6 +67,8 @@ export const request = mutation({
       endDate: args.endDate,
       status: "pending",
     });
+    const loan = await ctx.db.get("loans", loanId);
+    if (loan) await notify(ctx, loan, "requested");
     return null;
   },
 });
@@ -83,7 +86,7 @@ export const cancel = mutation({
     if (loan.status !== "pending") {
       throw new ConvexError("Only pending requests can be cancelled.");
     }
-    await ctx.db.patch("loans", loan._id, { status: "cancelled" });
+    await setLoanStatus(ctx, loan, "cancelled");
     return null;
   },
 });
@@ -122,10 +125,10 @@ export const approve = mutation({
       throw new ConvexError("The tool is already lent on those dates.");
     }
 
-    await ctx.db.patch("loans", loan._id, { status: "approved" });
+    await setLoanStatus(ctx, loan, "approved");
     for (const other of overlapping) {
       if (other.status === "pending") {
-        await ctx.db.patch("loans", other._id, { status: "declined" });
+        await setLoanStatus(ctx, other, "declined");
       }
     }
     return null;
@@ -140,7 +143,7 @@ export const decline = mutation({
     if (loan.status !== "pending") {
       throw new ConvexError("Only pending requests can be declined.");
     }
-    await ctx.db.patch("loans", loan._id, { status: "declined" });
+    await setLoanStatus(ctx, loan, "declined");
     return null;
   },
 });
@@ -154,7 +157,7 @@ export async function returnLoan(ctx: MutationCtx, loan: Doc<"loans">) {
     throw new ConvexError("This tool is not out on this loan.");
   }
 
-  await ctx.db.patch("loans", loan._id, { status: "returned" });
+  await setLoanStatus(ctx, loan, "returned");
   const approved = await ctx.db
     .query("loans")
     .withIndex("by_itemId_and_status", (q) =>
@@ -163,7 +166,7 @@ export async function returnLoan(ctx: MutationCtx, loan: Doc<"loans">) {
     .collect();
   for (const waiting of approved) {
     if (waiting.endDate < today) {
-      await ctx.db.patch("loans", waiting._id, { status: "missed" });
+      await setLoanStatus(ctx, waiting, "missed");
     }
   }
 }

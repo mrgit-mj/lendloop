@@ -1,6 +1,11 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { category, condition, loanStatus } from "./validators";
+import {
+  category,
+  condition,
+  loanStatus,
+  notificationType,
+} from "./validators";
 
 // Convex adds _id and _creationTime to every row.
 export default defineSchema({
@@ -47,14 +52,7 @@ export default defineSchema({
   // One row per message. Looking up the key first stops retries sending twice.
   notifications: defineTable({
     loanId: v.id("loans"),
-    type: v.union(
-      v.literal("requested"),
-      v.literal("approved"),
-      v.literal("declined"),
-      v.literal("cancelled"),
-      v.literal("returned"),
-      v.literal("overdue"),
-    ),
+    type: notificationType,
     key: v.string(),
     status: v.union(
       v.literal("pending"),

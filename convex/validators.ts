@@ -23,3 +23,13 @@ export const loanStatus = v.union(
   v.literal("returned"),
   v.literal("missed"), // its dates passed while the tool was still out
 );
+
+export const notificationType = v.union(
+  v.literal("requested"),
+  v.literal("approved"),
+  v.literal("declined"),
+  v.literal("cancelled"),
+  v.literal("returned"),
+  v.literal("missed"),
+  v.literal("overdue"),
+);

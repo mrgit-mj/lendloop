@@ -3,6 +3,7 @@ import { Id } from "./_generated/dataModel";
 import { mutation, MutationCtx, query, QueryCtx } from "./_generated/server";
 import { todayUtc } from "./dates";
 import { getItemStatus } from "./loanState";
+import { setLoanStatus } from "./notifications";
 import { requireUser, requireUserWithUsername } from "./users";
 import { category, condition } from "./validators";
 
@@ -38,7 +39,7 @@ export async function declineLoans(
     )
     .collect();
   for (const loan of loans) {
-    await ctx.db.patch("loans", loan._id, { status: "declined" });
+    await setLoanStatus(ctx, loan, "declined");
   }
 }
 
