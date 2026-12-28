@@ -1,11 +1,12 @@
 "use client";
 
-import { SignInButton, UserButton } from "@clerk/nextjs";
+import { ReactNode } from "react";
+import { SignInButton } from "@clerk/nextjs";
 import { Authenticated, AuthLoading, Unauthenticated } from "convex/react";
 import UserSync from "@/components/UserSync";
-import UsernameGate from "@/components/UsernameGate";
 
-export default function AuthControls() {
+// Shows children only to signed-in users. Convex enforces the real rules.
+export default function AuthGate({ children }: { children: ReactNode }) {
   return (
     <>
       <AuthLoading>
@@ -19,12 +20,7 @@ export default function AuthControls() {
         </SignInButton>
       </Unauthenticated>
       <Authenticated>
-        <UserButton />
-        <UserSync>
-          <UsernameGate>
-            <p>You’re ready to lend and borrow.</p>
-          </UsernameGate>
-        </UserSync>
+        <UserSync>{children}</UserSync>
       </Authenticated>
     </>
   );

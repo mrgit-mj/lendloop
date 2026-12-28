@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { category, condition } from "./validators";
 
 // Convex adds _id and _creationTime to every row.
 export default defineSchema({
@@ -20,18 +21,8 @@ export default defineSchema({
   items: defineTable({
     ownerId: v.id("users"),
     name: v.string(),
-    category: v.union(
-      v.literal("power tools"),
-      v.literal("garden"),
-      v.literal("kitchen"),
-      v.literal("camping"),
-      v.literal("other"),
-    ),
-    condition: v.union(
-      v.literal("like new"),
-      v.literal("good"),
-      v.literal("worn"),
-    ),
+    category,
+    condition,
     description: v.string(),
     isListed: v.boolean(),
     deletedAt: v.optional(v.number()),

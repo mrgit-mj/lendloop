@@ -2,8 +2,8 @@
 
 import { ReactNode, useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
-import { ConvexError } from "convex/values";
 import { api } from "@/convex/_generated/api";
+import { errorMessage } from "@/lib/errorMessage";
 
 // Syncs the user on page load and shows children once their record exists.
 export default function UserSync({ children }: { children: ReactNode }) {
@@ -15,9 +15,10 @@ export default function UserSync({ children }: { children: ReactNode }) {
     syncCurrent().catch((e) => {
       console.error(e);
       setError(
-        e instanceof ConvexError
-          ? String(e.data)
-          : "Could not load your account. Please refresh the page.",
+        errorMessage(
+          e,
+          "Could not load your account. Please refresh the page.",
+        ),
       );
     });
   }, [syncCurrent]);

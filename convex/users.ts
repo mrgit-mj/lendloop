@@ -24,6 +24,13 @@ export async function requireUser(ctx: QueryCtx) {
   return user;
 }
 
+// Listing and borrowing also need a username.
+export async function requireUserWithUsername(ctx: QueryCtx) {
+  const user = await requireUser(ctx);
+  if (!user.username) throw new ConvexError("Choose a username first.");
+  return user;
+}
+
 // The signed-in user, or null until their record exists.
 export const current = query({
   args: {},

@@ -2,8 +2,8 @@
 
 import { FormEvent, ReactNode, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
-import { ConvexError } from "convex/values";
 import { api } from "@/convex/_generated/api";
+import { errorMessage } from "@/lib/errorMessage";
 
 // Asks for a username before showing children. Convex enforces the rules.
 export default function UsernameGate({ children }: { children: ReactNode }) {
@@ -24,9 +24,7 @@ export default function UsernameGate({ children }: { children: ReactNode }) {
       await setUsername({ username: value });
     } catch (e) {
       setError(
-        e instanceof ConvexError
-          ? String(e.data)
-          : "Could not save your username. Please try again.",
+        errorMessage(e, "Could not save your username. Please try again."),
       );
     } finally {
       setSaving(false);

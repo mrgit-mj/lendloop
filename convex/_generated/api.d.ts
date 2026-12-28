@@ -9,7 +9,9 @@
  */
 
 import type * as http from "../http.js";
+import type * as items from "../items.js";
 import type * as users from "../users.js";
+import type * as validators from "../validators.js";
 
 import type {
   ApiFromModules,
@@ -19,7 +21,9 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   http: typeof http;
+  items: typeof items;
   users: typeof users;
+  validators: typeof validators;
 }>;
 
 /**
