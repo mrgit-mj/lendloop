@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { Id } from "./_generated/dataModel";
+import { mutation, query, QueryCtx } from "./_generated/server";
 import { isValidDate, todayUtc } from "./dates";
 import { getLoanState, loanState } from "./loanState";
 import { requireUser, requireUserWithUsername } from "./users";
@@ -87,6 +88,92 @@ export const cancel = mutation({
   },
 });
 
+// Returns the loan only to the tool's owner.
+async function getLoanOfOwnItem(ctx: QueryCtx, loanId: Id<"loans">) {
+  const user = await requireUser(ctx);
+  const loan = await ctx.db.get("loans", loanId);
+  if (!loan || loan.ownerId !== user._id) {
+    throw new ConvexError("Request not found.");
+  }
+  return loan;
+}
+
+// Approving also declines the pending requests that overlap it, in the same
+// transaction, so a tool is never promised twice.
+export const approve = mutation({
+  args: { loanId: v.id("loans") },
+  returns: v.null(),
+  handler: async (ctx, { loanId }) => {
+    const loan = await getLoanOfOwnItem(ctx, loanId);
+    if (loan.status !== "pending") {
+      throw new ConvexError("Only pending requests can be approved.");
+    }
+    if (loan.endDate < todayUtc()) {
+      throw new ConvexError("The dates of this request have passed.");
+    }
+    const loans = await ctx.db
+      .query("loans")
+      .withIndex("by_itemId_and_status", (q) => q.eq("itemId", loan.itemId))
+      .collect();
+    const overlapping = loans.filter(
+      (other) => other._id !== loan._id && overlaps(other, loan),
+    );
+    if (overlapping.some((other) => other.status === "approved")) {
+      throw new ConvexError("The tool is already lent on those dates.");
+    }
+
+    await ctx.db.patch("loans", loan._id, { status: "approved" });
+    for (const other of overlapping) {
+      if (other.status === "pending") {
+        await ctx.db.patch("loans", other._id, { status: "declined" });
+      }
+    }
+    return null;
+  },
+});
+
+export const decline = mutation({
+  args: { loanId: v.id("loans") },
+  returns: v.null(),
+  handler: async (ctx, { loanId }) => {
+    const loan = await getLoanOfOwnItem(ctx, loanId);
+    if (loan.status !== "pending") {
+      throw new ConvexError("Only pending requests can be declined.");
+    }
+    await ctx.db.patch("loans", loan._id, { status: "declined" });
+    return null;
+  },
+});
+
+// Only the active loan can be returned. Loans whose dates passed while waiting
+// for it become "missed", so the next active loan is one that can still start.
+export const markReturned = mutation({
+  args: { loanId: v.id("loans") },
+  returns: v.null(),
+  handler: async (ctx, { loanId }) => {
+    const loan = await getLoanOfOwnItem(ctx, loanId);
+    const today = todayUtc();
+    const state = await getLoanState(ctx, loan, today);
+    if (state !== "borrowed" && state !== "overdue") {
+      throw new ConvexError("This tool is not out on this loan.");
+    }
+
+    await ctx.db.patch("loans", loan._id, { status: "returned" });
+    const approved = await ctx.db
+      .query("loans")
+      .withIndex("by_itemId_and_status", (q) =>
+        q.eq("itemId", loan.itemId).eq("status", "approved"),
+      )
+      .collect();
+    for (const waiting of approved) {
+      if (waiting.endDate < today) {
+        await ctx.db.patch("loans", waiting._id, { status: "missed" });
+      }
+    }
+    return null;
+  },
+});
+
 const MAX_LOANS = 100;
 
 // The signed-in user's own requests, newest first.
@@ -117,6 +204,43 @@ export const listMyRequests = query({
           _id: loan._id,
           itemName: item?.name ?? "Unknown tool",
           ownerUsername: owner?.username ?? "unknown",
+          startDate: loan.startDate,
+          endDate: loan.endDate,
+          state: await getLoanState(ctx, loan, today),
+        };
+      }),
+    );
+  },
+});
+
+// Requests and loans for the signed-in user's own tools, newest first.
+export const listIncoming = query({
+  args: { today: v.string() },
+  returns: v.array(
+    v.object({
+      _id: v.id("loans"),
+      itemName: v.string(),
+      borrowerUsername: v.string(),
+      startDate: v.string(),
+      endDate: v.string(),
+      state: loanState,
+    }),
+  ),
+  handler: async (ctx, { today }) => {
+    const user = await requireUser(ctx);
+    const loans = await ctx.db
+      .query("loans")
+      .withIndex("by_ownerId", (q) => q.eq("ownerId", user._id))
+      .order("desc")
+      .take(MAX_LOANS);
+    return await Promise.all(
+      loans.map(async (loan) => {
+        const item = await ctx.db.get("items", loan.itemId);
+        const borrower = await ctx.db.get("users", loan.borrowerId);
+        return {
+          _id: loan._id,
+          itemName: item?.name ?? "Unknown tool",
+          borrowerUsername: borrower?.username ?? "unknown",
           startDate: loan.startDate,
           endDate: loan.endDate,
           state: await getLoanState(ctx, loan, today),

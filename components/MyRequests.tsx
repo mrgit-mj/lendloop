@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
+import LoanCard from "@/components/LoanCard";
 import { api } from "@/convex/_generated/api";
 import { errorMessage } from "@/lib/errorMessage";
 import { useToday } from "@/lib/useToday";
@@ -22,16 +23,11 @@ export default function MyRequests() {
       {error && <p role="alert">{error}</p>}
       <ul className="space-y-4">
         {loans.map((loan) => (
-          <li key={loan._id} className="rounded border p-4">
-            <div className="flex justify-between gap-4">
-              <h2 className="min-w-0 break-words font-medium">
-                {loan.itemName}
-              </h2>
-              <span>{loan.state}</span>
-            </div>
-            <p className="text-sm text-gray-600">
-              from {loan.ownerUsername} · {loan.startDate} to {loan.endDate}
-            </p>
+          <LoanCard
+            key={loan._id}
+            loan={loan}
+            person={`from ${loan.ownerUsername}`}
+          >
             {loan.state === "pending" && (
               <button
                 onClick={() => {
@@ -47,7 +43,7 @@ export default function MyRequests() {
                 Cancel request
               </button>
             )}
-          </li>
+          </LoanCard>
         ))}
       </ul>
     </section>

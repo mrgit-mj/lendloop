@@ -15,6 +15,7 @@ export default function Header() {
           <Link href="/tools">Tools</Link>
           <Link href="/my-listings">My listings</Link>
           <Link href="/my-requests">My requests</Link>
+          <Link href="/incoming-requests">Incoming requests</Link>
         </nav>
         <div className="ml-auto">
           <UserButton />
