@@ -14,3 +14,12 @@ export const condition = v.union(
   v.literal("good"),
   v.literal("worn"),
 );
+
+export const loanStatus = v.union(
+  v.literal("pending"),
+  v.literal("approved"),
+  v.literal("declined"),
+  v.literal("cancelled"),
+  v.literal("returned"),
+  v.literal("missed"), // its dates passed while the tool was still out
+);

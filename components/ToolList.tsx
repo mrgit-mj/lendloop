@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "convex/react";
 import { Infer } from "convex/values";
+import RequestForm from "@/components/RequestForm";
 import { api } from "@/convex/_generated/api";
 import { category } from "@/convex/validators";
 import { useToday } from "@/lib/useToday";
@@ -47,6 +48,9 @@ export default function ToolList() {
               {tool.isTrustedLender && " · Trusted Lender"}
             </p>
             <p className="break-words">{tool.description}</p>
+            {!tool.isMine && today && (
+              <RequestForm itemId={tool._id} today={today} />
+            )}
           </li>
         ))}
       </ul>

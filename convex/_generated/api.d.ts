@@ -8,8 +8,11 @@
  * @module
  */
 
+import type * as dates from "../dates.js";
 import type * as http from "../http.js";
 import type * as items from "../items.js";
+import type * as loanState from "../loanState.js";
+import type * as loans from "../loans.js";
 import type * as users from "../users.js";
 import type * as validators from "../validators.js";
 
@@ -20,8 +23,11 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  dates: typeof dates;
   http: typeof http;
   items: typeof items;
+  loanState: typeof loanState;
+  loans: typeof loans;
   users: typeof users;
   validators: typeof validators;
 }>;

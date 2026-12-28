@@ -1,6 +1,8 @@
 import { ConvexError, v } from "convex/values";
 import { Id } from "./_generated/dataModel";
 import { mutation, MutationCtx, query, QueryCtx } from "./_generated/server";
+import { todayUtc } from "./dates";
+import { getItemStatus } from "./loanState";
 import { requireUser, requireUserWithUsername } from "./users";
 import { category, condition } from "./validators";
 
@@ -38,20 +40,6 @@ async function declineLoans(
   for (const loan of loans) {
     await ctx.db.patch("loans", loan._id, { status: "declined" });
   }
-}
-
-// Calculated from the loans, never stored. An approved loan counts from its
-// start date until it is returned. Dates are YYYY-MM-DD in UTC.
-async function getItemStatus(ctx: QueryCtx, itemId: Id<"items">, today: string) {
-  const approved = await ctx.db
-    .query("loans")
-    .withIndex("by_itemId_and_status", (q) =>
-      q.eq("itemId", itemId).eq("status", "approved"),
-    )
-    .collect();
-  const started = approved.filter((loan) => loan.startDate <= today);
-  if (started.length === 0) return "available";
-  return started.some((loan) => loan.endDate < today) ? "overdue" : "borrowed";
 }
 
 const itemFields = {
@@ -102,8 +90,7 @@ export const removeListing = mutation({
     const item = await getOwnItem(ctx, args.itemId);
     await declineLoans(ctx, item._id, "pending");
 
-    const today = new Date().toISOString().slice(0, 10);
-    const status = await getItemStatus(ctx, item._id, today);
+    const status = await getItemStatus(ctx, item._id, todayUtc());
     const deleted = args.deleteItem && status === "available";
     if (deleted) await declineLoans(ctx, item._id, "approved");
     await ctx.db.patch("items", item._id, {

@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { category, condition } from "./validators";
+import { category, condition, loanStatus } from "./validators";
 
 // Convex adds _id and _creationTime to every row.
 export default defineSchema({
@@ -37,13 +37,7 @@ export default defineSchema({
     borrowerId: v.id("users"),
     startDate: v.string(), // YYYY-MM-DD
     endDate: v.string(), // YYYY-MM-DD, last day of the loan
-    status: v.union(
-      v.literal("pending"),
-      v.literal("approved"),
-      v.literal("declined"),
-      v.literal("cancelled"),
-      v.literal("returned"),
-    ),
+    status: loanStatus,
   })
     .index("by_itemId_and_status", ["itemId", "status"])
     .index("by_ownerId", ["ownerId"])
