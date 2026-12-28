@@ -13,6 +13,17 @@ async function getUserByClerkId(ctx: QueryCtx, clerkId: string) {
     .unique();
 }
 
+// Returns the signed-in user, or throws. Use it in every protected function.
+export async function requireUser(ctx: QueryCtx) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) throw new ConvexError("You are not signed in.");
+  const user = await getUserByClerkId(ctx, identity.subject);
+  if (!user || user.deletedAt !== undefined) {
+    throw new ConvexError("Your account was not found.");
+  }
+  return user;
+}
+
 // The signed-in user, or null until their record exists.
 export const current = query({
   args: {},
@@ -61,6 +72,35 @@ export const syncCurrent = mutation({
       // Once webhooks arrive they own the email, as this token may be older.
       await ctx.db.patch("users", user._id, { email: identity.email });
     }
+    return null;
+  },
+});
+
+// 3 to 20 letters, numbers and underscores, starting with a letter.
+const USERNAME_PATTERN = /^[a-z][a-z0-9_]{2,19}$/;
+
+// A username can be set only once.
+export const setUsername = mutation({
+  args: { username: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+    if (user.username !== undefined) {
+      throw new ConvexError("Your username cannot be changed.");
+    }
+    const username = args.username.trim().toLowerCase();
+    if (!USERNAME_PATTERN.test(username)) {
+      throw new ConvexError(
+        "Use 3 to 20 letters, numbers or underscores, starting with a letter.",
+      );
+    }
+    const taken = await ctx.db
+      .query("users")
+      .withIndex("by_username", (q) => q.eq("username", username))
+      .first();
+    if (taken) throw new ConvexError("That username is taken.");
+
+    await ctx.db.patch("users", user._id, { username });
     return null;
   },
 });
