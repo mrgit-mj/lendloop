@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the tunnel and tells Convex its address and the signing secret.
+# Starts the tunnel and tells Convex its address.
 # Run it again whenever the tunnel restarts, because the address changes.
 # Create the n8n owner account first: the tunnel makes the login page public.
 set -euo pipefail
@@ -24,9 +24,6 @@ if [ -z "$url" ]; then
   exit 1
 fi
 
-# shellcheck disable=SC1091
-source n8n/.env
 npx convex env set N8N_WEBHOOK_URL "$url/webhook/lendloop-notification"
-printf '%s' "$N8N_WEBHOOK_SECRET" | npx convex env set N8N_WEBHOOK_SECRET
 echo "Convex now calls n8n at $url. A new address can take a minute to work."
 echo "If it stays unreachable, get another: docker compose --profile tunnel up -d --force-recreate tunnel"

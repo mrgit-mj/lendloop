@@ -32,6 +32,7 @@ type Env = {
   readonly CONVEX_SITE_URL: string;
   readonly CLERK_FRONTEND_API_URL: string;
   readonly CLERK_WEBHOOK_SIGNING_SECRET: string | undefined;
+  readonly N8N_CALLBACK_SECRET: string | undefined;
   readonly N8N_WEBHOOK_SECRET: string | undefined;
   readonly N8N_WEBHOOK_URL: string | undefined;
 };

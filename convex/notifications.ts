@@ -8,6 +8,9 @@ import {
   internalQuery,
   MutationCtx,
 } from "./_generated/server";
+import { todayUtc } from "./dates";
+import { getLoanState } from "./loanState";
+import { sign } from "./signature";
 import { notificationType } from "./validators";
 
 type NotificationType = Infer<typeof notificationType>;
@@ -116,26 +119,6 @@ export const setStatus = internalMutation({
   },
 });
 
-// HMAC-SHA256 as hex. The timestamp is signed too, so n8n can refuse old calls.
-async function sign(secret: string, timestamp: string, body: string) {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    encoder.encode(`${timestamp}.${body}`),
-  );
-  return Array.from(new Uint8Array(signature), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-}
-
 // Calls the n8n webhook. n8n answers 2xx only after the message was sent, so
 // anything else is retried, then marked as failed.
 export const send = internalAction({
@@ -202,5 +185,85 @@ export const send = internalAction({
       });
     }
     return null;
+  },
+});
+
+// Returns the overdue loans that still need a reminder today, with a row for
+// each one. The key has the date in it, so running this again on the same day
+// adds no rows and skips the reminders that were already sent.
+export const startOverdueReminders = internalMutation({
+  args: {},
+  returns: v.array(
+    v.object({
+      notificationId: v.id("notifications"),
+      borrowerEmail: v.string(),
+      ownerUsername: v.string(),
+      itemName: v.string(),
+      endDate: v.string(),
+    }),
+  ),
+  handler: async (ctx) => {
+    const today = todayUtc();
+    const ended = await ctx.db
+      .query("loans")
+      .withIndex("by_status_and_endDate", (q) =>
+        q.eq("status", "approved").lt("endDate", today),
+      )
+      .collect();
+
+    const reminders = [];
+    for (const loan of ended) {
+      // Skips loans that never got the tool because it was returned late.
+      if ((await getLoanState(ctx, loan, today)) !== "overdue") continue;
+      const borrower = await ctx.db.get("users", loan.borrowerId);
+      const owner = await ctx.db.get("users", loan.ownerId);
+      const item = await ctx.db.get("items", loan.itemId);
+      if (!borrower || !item) continue;
+
+      const key = `overdue:${loan._id}:${today}`;
+      const existing = await ctx.db
+        .query("notifications")
+        .withIndex("by_key", (q) => q.eq("key", key))
+        .unique();
+      if (existing?.status === "sent") continue;
+      const notificationId =
+        existing?._id ??
+        (await ctx.db.insert("notifications", {
+          loanId: loan._id,
+          type: "overdue",
+          key,
+          status: "pending",
+        }));
+      reminders.push({
+        notificationId,
+        borrowerEmail: borrower.email,
+        ownerUsername: owner?.username ?? "the owner",
+        itemName: item.name,
+        endDate: loan.endDate,
+      });
+    }
+    return reminders;
+  },
+});
+
+// Saves the result n8n reports. Reporting twice changes nothing, and a late
+// "failed" never replaces "sent".
+export const reportReminder = internalMutation({
+  args: {
+    notificationId: v.string(),
+    status: v.union(v.literal("sent"), v.literal("failed")),
+  },
+  returns: v.boolean(),
+  handler: async (ctx, { notificationId, status }) => {
+    const id = ctx.db.normalizeId("notifications", notificationId);
+    const notification = id && (await ctx.db.get("notifications", id));
+    if (!notification || notification.type !== "overdue") return false;
+    if (notification.status !== "sent") {
+      await ctx.db.patch("notifications", notification._id, {
+        status,
+        ...(status === "sent" && { sentAt: Date.now() }),
+      });
+    }
+    return true;
   },
 });

@@ -9,6 +9,8 @@ const app = defineApp({
     // Optional so the app runs without n8n. Notifications then show as failed.
     N8N_WEBHOOK_URL: v.optional(v.string()),
     N8N_WEBHOOK_SECRET: v.optional(v.string()),
+    // Signs the calls in the other direction, from n8n to Convex.
+    N8N_CALLBACK_SECRET: v.optional(v.string()),
   },
 });
 

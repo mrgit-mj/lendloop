@@ -2,6 +2,7 @@ import { verifyWebhook, WebhookEvent } from "@clerk/backend/webhooks";
 import { httpRouter } from "convex/server";
 import { internal } from "./_generated/api";
 import { env, httpAction } from "./_generated/server";
+import { verify } from "./signature";
 
 const http = httpRouter();
 
@@ -53,6 +54,71 @@ http.route({
         break;
     }
     return new Response(null, { status: 200 });
+  }),
+});
+
+// Returns the body of a call signed by n8n, or null if the signature is wrong.
+async function readSignedBody(request: Request) {
+  const secret = env.N8N_CALLBACK_SECRET;
+  if (!secret) {
+    console.error("N8N_CALLBACK_SECRET is not set");
+    return null;
+  }
+  const body = await request.text();
+  const valid = await verify(
+    secret,
+    request.headers.get("X-LendLoop-Timestamp") ?? "",
+    body,
+    request.headers.get("X-LendLoop-Signature") ?? "",
+  );
+  if (!valid) console.error("n8n call with an invalid signature refused");
+  return valid ? body : null;
+}
+
+// n8n asks for the overdue loans that need a reminder today.
+http.route({
+  path: "/n8n/overdue-loans",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    if ((await readSignedBody(request)) === null) {
+      return new Response("Invalid signature", { status: 401 });
+    }
+    const loans = await ctx.runMutation(
+      internal.notifications.startOverdueReminders,
+      {},
+    );
+    return Response.json({ loans });
+  }),
+});
+
+// n8n reports whether a reminder was sent.
+http.route({
+  path: "/n8n/reminder-status",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const body = await readSignedBody(request);
+    if (body === null) {
+      return new Response("Invalid signature", { status: 401 });
+    }
+    let data;
+    try {
+      data = JSON.parse(body);
+    } catch {
+      return new Response("Invalid JSON", { status: 400 });
+    }
+    const { notificationId, status } = data ?? {};
+    if (
+      typeof notificationId !== "string" ||
+      (status !== "sent" && status !== "failed")
+    ) {
+      return new Response("Invalid fields", { status: 400 });
+    }
+    const found = await ctx.runMutation(internal.notifications.reportReminder, {
+      notificationId,
+      status,
+    });
+    if (!found) return new Response("Reminder not found", { status: 404 });
+    return Response.json({ status });
   }),
 });
 
