@@ -33,3 +33,9 @@ export const notificationType = v.union(
   v.literal("missed"),
   v.literal("overdue"),
 );
+
+export const notificationStatus = v.union(
+  v.literal("pending"),
+  v.literal("sent"),
+  v.literal("failed"),
+);

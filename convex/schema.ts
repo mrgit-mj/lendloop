@@ -4,6 +4,7 @@ import {
   category,
   condition,
   loanStatus,
+  notificationStatus,
   notificationType,
 } from "./validators";
 
@@ -54,11 +55,7 @@ export default defineSchema({
     loanId: v.id("loans"),
     type: notificationType,
     key: v.string(),
-    status: v.union(
-      v.literal("pending"),
-      v.literal("sent"),
-      v.literal("failed"),
-    ),
+    status: notificationStatus,
     sentAt: v.optional(v.number()),
   })
     .index("by_key", ["key"])

@@ -1,17 +1,18 @@
 import { Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { Doc } from "./_generated/dataModel";
+import { Doc, Id } from "./_generated/dataModel";
 import {
   env,
   internalAction,
   internalMutation,
   internalQuery,
   MutationCtx,
+  QueryCtx,
 } from "./_generated/server";
 import { todayUtc } from "./dates";
 import { getLoanState } from "./loanState";
 import { sign } from "./signature";
-import { notificationType } from "./validators";
+import { notificationStatus, notificationType } from "./validators";
 
 type NotificationType = Infer<typeof notificationType>;
 
@@ -52,6 +53,30 @@ export async function notify(
     notificationId,
     attempt: 0,
   });
+}
+
+// The newest email about a loan, shown on its card. No addresses are included.
+export const lastEmail = v.union(
+  v.null(),
+  v.object({
+    type: notificationType,
+    status: notificationStatus,
+    sentAt: v.optional(v.number()),
+  }),
+);
+
+export async function getLastEmail(
+  ctx: QueryCtx,
+  loanId: Id<"loans">,
+): Promise<Infer<typeof lastEmail>> {
+  const notification = await ctx.db
+    .query("notifications")
+    .withIndex("by_loanId", (q) => q.eq("loanId", loanId))
+    .order("desc")
+    .first();
+  if (!notification) return null;
+  const { type, status, sentAt } = notification;
+  return { type, status, sentAt };
 }
 
 // Use this for every status change, so none is missed.

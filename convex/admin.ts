@@ -3,6 +3,7 @@ import { internalMutation, mutation, query } from "./_generated/server";
 import { declineLoans } from "./items";
 import { returnLoan } from "./loans";
 import { getLoanState, loanState } from "./loanState";
+import { getLastEmail, lastEmail } from "./notifications";
 import { requireAdmin } from "./users";
 import { category } from "./validators";
 
@@ -37,6 +38,7 @@ export const listLoans = query({
       startDate: v.string(),
       endDate: v.string(),
       state: loanState,
+      lastEmail,
       ownerDeleted: v.boolean(),
     }),
   ),
@@ -56,6 +58,7 @@ export const listLoans = query({
           startDate: loan.startDate,
           endDate: loan.endDate,
           state: await getLoanState(ctx, loan, today),
+          lastEmail: await getLastEmail(ctx, loan._id),
           ownerDeleted: owner?.deletedAt !== undefined,
         };
       }),

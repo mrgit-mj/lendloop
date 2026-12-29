@@ -3,7 +3,7 @@ import { Doc, Id } from "./_generated/dataModel";
 import { mutation, MutationCtx, query, QueryCtx } from "./_generated/server";
 import { isValidDate, todayUtc } from "./dates";
 import { getLoanState, loanState } from "./loanState";
-import { notify, setLoanStatus } from "./notifications";
+import { getLastEmail, lastEmail, notify, setLoanStatus } from "./notifications";
 import { requireUser, requireUserWithUsername } from "./users";
 
 type DateRange = { startDate: string; endDate: string };
@@ -193,6 +193,7 @@ export const listMyRequests = query({
       startDate: v.string(),
       endDate: v.string(),
       state: loanState,
+      lastEmail,
     }),
   ),
   handler: async (ctx, { today }) => {
@@ -213,6 +214,7 @@ export const listMyRequests = query({
           startDate: loan.startDate,
           endDate: loan.endDate,
           state: await getLoanState(ctx, loan, today),
+          lastEmail: await getLastEmail(ctx, loan._id),
         };
       }),
     );
@@ -230,6 +232,7 @@ export const listIncoming = query({
       startDate: v.string(),
       endDate: v.string(),
       state: loanState,
+      lastEmail,
     }),
   ),
   handler: async (ctx, { today }) => {
@@ -250,6 +253,7 @@ export const listIncoming = query({
           startDate: loan.startDate,
           endDate: loan.endDate,
           state: await getLoanState(ctx, loan, today),
+          lastEmail: await getLastEmail(ctx, loan._id),
         };
       }),
     );
