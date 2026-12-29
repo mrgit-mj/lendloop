@@ -6,7 +6,7 @@ import LoadingPage from "@/components/views/LoadingPage";
 import MessagePage from "@/components/views/MessagePage";
 import UsernameForm from "@/components/views/UsernameForm";
 
-// Asks for a username before showing children. Convex enforces the rules.
+// Asks for a username before showing children.
 export default function UsernameGate({ children }: { children: ReactNode }) {
   const { isLoading, needsUsername, saveUsername } = useUsername();
 

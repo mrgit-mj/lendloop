@@ -145,11 +145,11 @@ export const listMine = query({
   },
 });
 
-// Limits how much one page load reads. Production would paginate instead.
+// Limits how much one page load reads.
 const MAX_TOOLS = 100;
 
-// Public, so it returns only the name and category. `today` comes from the
-// caller because Convex caches queries, and it only affects what is displayed.
+// Public, so it returns only the name and category. `today` is an argument so
+// that Convex can cache the result.
 export const listPublic = query({
   args: { today: v.string() },
   returns: v.array(v.object({ name: v.string(), category })),

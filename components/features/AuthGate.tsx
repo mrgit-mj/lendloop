@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import LoadingPage from "@/components/views/LoadingPage";
 import MessagePage from "@/components/views/MessagePage";
 
-// Shows children only to signed-in users. Convex enforces the real rules.
+// Shows children only to signed-in users.
 export default function AuthGate({ children }: { children: ReactNode }) {
   return (
     <>

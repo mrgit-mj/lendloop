@@ -20,7 +20,7 @@ type NotificationType = Infer<typeof notificationType>;
 const RETRY_DELAYS_MS = [10_000, 60_000, 5 * 60_000, 30 * 60_000];
 const TIMEOUT_MS = 30_000;
 
-// The owner hears about new and cancelled requests, the borrower about the rest.
+// The owner gets new and cancelled requests, the borrower gets the rest.
 function getRecipientId(loan: Doc<"loans">, type: NotificationType) {
   return type === "requested" || type === "cancelled"
     ? loan.ownerId
@@ -79,7 +79,8 @@ export async function getLastEmail(
   return { type, status, sentAt };
 }
 
-// Use this for every status change, so none is missed.
+// Changes the status and notifies the other person. Every status change goes
+// through here.
 export async function setLoanStatus(
   ctx: MutationCtx,
   loan: Doc<"loans">,

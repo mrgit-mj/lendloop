@@ -90,16 +90,16 @@ export const run = internalMutation({
         endDate: day(end),
         status,
       });
-    // Late return: Alex is overdue, so you missed your dates.
+    // Late return: demo_alex is overdue, so the next loan missed its dates.
     await addLoan(drill, sam, alex, -7, -5, "approved");
     await addLoan(drill, sam, you._id, -4, -2, "approved");
-    // You are overdue.
+    // Overdue for the given user.
     await addLoan(tent, sam, you._id, -6, -3, "approved");
     // Finished, borrowed now, and overdue with a deleted owner.
     await addLoan(trimmer, sam, you._id, -12, -10, "returned");
     await addLoan(mixer, alex, sam, 0, 3, "approved");
     await addLoan(washer, kim, alex, -4, -1, "approved");
-    // Two overlapping requests for your tool.
+    // Two overlapping requests for the given user's tool.
     await addLoan(saw, you._id, alex, 2, 4, "pending");
     await addLoan(saw, you._id, sam, 3, 5, "pending");
     return null;

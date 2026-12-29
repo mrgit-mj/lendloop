@@ -23,7 +23,7 @@ export default defineSchema({
     .index("by_clerkId", ["clerkId"])
     .index("by_username", ["username"]),
 
-  // The real tool. It is offered to borrowers while isListed is true.
+  // A tool. Neighbors can see and request it while isListed is true.
   items: defineTable({
     ownerId: v.id("users"),
     name: v.string(),

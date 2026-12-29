@@ -12,7 +12,7 @@ const labels: Record<LastEmail["type"], string> = {
   overdue: "Reminder",
 };
 
-// What the automation last did for a loan, such as "Reminder sent 2 days ago".
+// The last email about a loan, and whether it was sent.
 export default function EmailActivity({ email }: { email: LastEmail }) {
   const label = labels[email.type];
   if (email.status === "failed") {

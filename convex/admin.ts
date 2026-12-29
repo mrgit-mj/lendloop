@@ -111,7 +111,7 @@ export const listListings = query({
   },
 });
 
-// Removes the offer only. The item and its approved loans stay.
+// Unlists the tool. The item and its approved loans stay.
 export const removeListing = mutation({
   args: { itemId: v.id("items") },
   returns: v.null(),

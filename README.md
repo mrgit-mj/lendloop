@@ -147,7 +147,7 @@ flowchart LR
 | [components/views/](components/views) | What the pages look like. No Convex or Clerk calls |
 | [components/ui/](components/ui) | shadcn/ui components |
 | [n8n/](n8n) | Exported workflows and setup scripts |
-| [docs/](docs) | [Decisions](docs/decisions.md) with their reasons, plans, features and bugs |
+| [docs/](docs) | [Design decisions](docs/decisions.md) and the backend reference |
 
 ## Security and data minimization
 

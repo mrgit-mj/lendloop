@@ -18,7 +18,7 @@ async function getUserByClerkId(ctx: QueryCtx, clerkId: string) {
     .unique();
 }
 
-// Returns the signed-in user, or throws. Use it in every protected function.
+// Returns the signed-in user, or throws.
 export async function requireUser(ctx: QueryCtx) {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) throw new ConvexError("You are not signed in.");

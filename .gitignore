@@ -8,3 +8,9 @@ node_modules/
 *.log
 next-env.d.ts
 *.tsbuildinfo
+
+# Private notes
+/AGENTS.md
+/CLAUDE.md
+/requirements.md
+/notes/
