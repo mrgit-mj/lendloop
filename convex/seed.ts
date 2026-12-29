@@ -46,7 +46,10 @@ export const run = internalMutation({
       });
     const sam = await addUser("demo_sam", { isTrustedLender: true });
     const alex = await addUser("demo_alex");
-    const kim = await addUser("demo_kim", { deletedAt: Date.now() });
+    const kim = await addUser("demo_kim", {
+      email: "",
+      deletedAt: Date.now(),
+    });
 
     const addItem = (
       ownerId: Id<"users">,

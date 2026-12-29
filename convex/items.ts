@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { Id } from "./_generated/dataModel";
 import { mutation, MutationCtx, query, QueryCtx } from "./_generated/server";
-import { todayUtc } from "./dates";
+import { checkToday, todayUtc } from "./dates";
 import { getItemStatus } from "./loanState";
 import { setLoanStatus } from "./notifications";
 import { requireUser, requireUserWithUsername } from "./users";
@@ -153,7 +153,8 @@ const MAX_TOOLS = 100;
 export const listPublic = query({
   args: { today: v.string() },
   returns: v.array(v.object({ name: v.string(), category })),
-  handler: async (ctx, { today }) => {
+  handler: async (ctx, args) => {
+    const today = checkToday(args.today);
     const items = await ctx.db
       .query("items")
       .withIndex("by_isListed_and_category", (q) => q.eq("isListed", true))
@@ -189,6 +190,7 @@ export const list = query({
   ),
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
+    const today = checkToday(args.today);
     const items = await ctx.db
       .query("items")
       .withIndex("by_isListed_and_category", (q) => {
@@ -205,7 +207,7 @@ export const list = query({
           category: item.category,
           condition: item.condition,
           description: item.description,
-          status: await getItemStatus(ctx, item._id, args.today),
+          status: await getItemStatus(ctx, item._id, today),
           ownerUsername: owner?.username ?? "unknown",
           isTrustedLender: owner?.isTrustedLender ?? false,
           isMine: item.ownerId === user._id,

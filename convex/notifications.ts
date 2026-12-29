@@ -114,7 +114,7 @@ export const getPayload = internalQuery({
     const recipient = await ctx.db.get("users", recipientId);
     const other = await ctx.db.get("users", otherId);
     const item = await ctx.db.get("items", loan.itemId);
-    if (!recipient || !item) return null;
+    if (!recipient || recipient.deletedAt !== undefined || !item) return null;
     return {
       notificationId,
       type: notification.type,
@@ -153,7 +153,14 @@ export const send = internalAction({
     const data = await ctx.runQuery(internal.notifications.getPayload, {
       notificationId,
     });
-    if (!data) return null;
+    if (!data) {
+      // For example, the recipient deleted their account before a retry.
+      await ctx.runMutation(internal.notifications.setStatus, {
+        notificationId,
+        status: "failed",
+      });
+      return null;
+    }
 
     const url = env.N8N_WEBHOOK_URL;
     const secret = env.N8N_WEBHOOK_SECRET;
@@ -243,7 +250,7 @@ export const startOverdueReminders = internalMutation({
       const borrower = await ctx.db.get("users", loan.borrowerId);
       const owner = await ctx.db.get("users", loan.ownerId);
       const item = await ctx.db.get("items", loan.itemId);
-      if (!borrower || !item) continue;
+      if (!borrower || borrower.deletedAt !== undefined || !item) continue;
 
       const key = `overdue:${loan._id}:${today}`;
       const existing = await ctx.db

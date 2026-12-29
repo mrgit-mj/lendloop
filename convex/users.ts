@@ -169,7 +169,8 @@ async function closeUnstartedLoans(
   }
 }
 
-// Hides the user and their tools but keeps the rows, so past loans keep their details.
+// Hides the user and their tools but keeps the rows, so past loans keep their
+// details. The email is erased, so they get no more messages.
 export const deleteFromClerk = internalMutation({
   args: { clerkId: v.string(), eventAt: v.number() },
   returns: v.null(),
@@ -187,6 +188,7 @@ export const deleteFromClerk = internalMutation({
       });
     } else if (user.deletedAt === undefined) {
       await ctx.db.patch("users", user._id, {
+        email: "",
         lastClerkEventAt: eventAt,
         deletedAt: eventAt,
       });
